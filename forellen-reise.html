@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forellen-Reise – Vom Ei zum Fisch</title>
+<style>
+:root{--panel:#f3f9fb;--ink:#0b2f44;--accent:#e8743b;--ok:#2e9e6a;--bad:#c4473a;--line:#a9cddb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:#0f2a3a;--ink:#e6f4fa;--line:#2c5a72}}
+:root[data-theme="dark"]{--panel:#0f2a3a;--ink:#e6f4fa;--line:#2c5a72}
+html,body{height:100%;margin:0;background:#0a4a6e;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--ink);overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);padding:10px 14px;display:flex;gap:12px;align-items:center;pointer-events:none;color:#fff;text-shadow:0 1px 4px #0008}
+#stage{font-weight:700;font-size:1.05rem}
+#dots{display:flex;gap:6px;margin-left:auto}
+#dots i{width:12px;height:12px;border-radius:50%;border:2px solid #fff;display:block}
+#dots i.on{background:var(--accent);border-color:var(--accent)}
+#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;text-shadow:0 1px 4px #0008;font-size:.95rem;pointer-events:none;padding:0 12px}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#04202f99;padding:14px}
+.ov.show{display:flex}
+.card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:520px;width:100%;padding:22px 24px;max-height:92%;overflow:auto}
+.card h1,.card h2{margin:0 0 8px;line-height:1.2}
+.card p{line-height:1.5;margin:8px 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:11px 14px;font:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt:focus-visible,.go:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.opt.bad{border-color:var(--bad);opacity:.7}
+.go{margin-top:10px;padding:11px 20px;font:inherit;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:10px;cursor:pointer}
+#fb{min-height:1.4em;font-weight:600}
+a{color:var(--accent)}
+#hunger{display:none;position:fixed;top:calc(46px + env(safe-area-inset-top,0px));left:14px;width:170px;height:16px;border:2px solid #fff;border-radius:9px;overflow:hidden}
+#hunger::before{content:"Sattheit";position:absolute;left:8px;top:-1px;font-size:.68rem;color:#fff;z-index:1;text-shadow:0 1px 2px #000}
+#hf{display:block;height:100%;width:100%;background:#e8749a;transition:width .2s}
+#warn{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px #d22;opacity:0;transition:opacity .3s}
+#msg{position:fixed;left:0;right:0;top:calc(70px + env(safe-area-inset-top,0px));text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 4px #000a;pointer-events:none;padding:0 12px}
+</style>
+</head>
+<body>
+<div id="hud"><span id="stage"></span><span id="dots"></span></div>
+<div id="hunger"><b id="hf"></b></div><div id="warn"></div><div id="msg"></div><div id="hint"></div>
+
+<div class="ov show" id="intro"><div class="card">
+<h1>Forellen-Reise</h1>
+<p>Du bist ein Forellen-Ei im kalten Bach. Schwimm zu den leuchtenden Blasen (Pfeiltasten/WASD oder ins Wasser tippen) und beantworte die Fragen, um dich weiterzuentwickeln.</p><p>Aber Vorsicht: Krebse und Hechte fressen kleine Fische. Versteck dich tief im grünen Dickicht oder schleich vorbei. Ohne Dottersack musst du selbst Kleintiere (rosa Punkte) fressen, sonst verhungerst du. Je größer du wirst, desto weniger Feinde hast du.</p>
+<p>Passend zum Video: <a href="https://www.youtube.com/watch?v=sUJdL76qT4k" target="_blank" rel="noopener">Fische – Fortpflanzung, Brutpflege und Entwicklung (sofatutor)</a></p>
+<button class="go" id="start">Los geht’s</button>
+</div></div>
+
+<div class="ov" id="qov"><div class="card">
+<h2 id="qt"></h2><p id="qq"></p><div id="opts"></div><p id="fb"></p><button class="go" id="next" style="display:none">Weiterschwimmen</button>
+</div></div>
+
+<div class="ov" id="end"><div class="card">
+<h2>Geschafft: erwachsene Forelle!</h2>
+<p>Du hast alle Stufen durchlaufen: Laichen, äußere Besamung, Embryo, Augenpunktstadium, Larve mit Dottersack und Jungfisch. Nach einigen Jahren bist du geschlechtsreif und der Kreislauf beginnt von vorn.</p>
+<button class="go" id="again">Nochmal spielen</button>
+</div></div>
+
+<div class="ov" id="lose"><div class="card"><h2 id="lt"></h2><p id="lmsg"></p><button class="go" id="retry">Nochmal versuchen</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const STAGES=["Unbefruchtetes Ei","Befruchtetes Ei","Embryo im Ei","Augenpunktstadium","Larve mit Dottersack","Jungfisch","Erwachsene Forelle"];
+const HI=["Du treibst als Ei im Bach. Krebse am Boden sind gefährlich: versteck dich im Dickicht!","Dein Dottersack ernährt dich. Weich Krebsen und Hechten aus!","Dottersack weg! Friss Kleintiere (rosa Punkte), sonst verhungerst du.","Du bist groß: viele Feinde haben jetzt Angst vor dir. Nur der Großhecht jagt dich noch."];
+const Q=[
+{t:"Laichen",q:"Das Weibchen gibt Eizellen in ein Kiesbett ab. Was gibt das Männchen darüber ab?",a:["Eine milchige Flüssigkeit mit Spermienzellen","Eine Flüssigkeit mit weiteren Eizellen","Einen Dottersack"],e:"Das Männchen gibt eine milchige Flüssigkeit mit Spermienzellen ab, das Weibchen die Eizellen (den Laich)."},
+{t:"Besamung",q:"Spermien und Eizellen treffen sich im Wasser, außerhalb des Körpers. Wie nennt man das?",a:["Äußere Besamung","Innere Besamung","Brutpflege"],e:"Das ist die äußere Besamung: Sie findet im Wasser statt, nicht im Körper.",adv:1},
+{t:"Befruchtung",q:"Was passiert bei der Befruchtung?",a:["Eine Spermienzelle verschmilzt mit einer Eizelle","Die Eizelle frisst alle Spermienzellen","Das Ei bekommt einen Dottersack"],e:"Je eine Spermienzelle verschmilzt mit einer Eizelle. Daraus entwickelt sich der Embryo.",adv:1},
+{t:"Rogner und Milchner",q:"Wie heißen weibliche und männliche Fische?",a:["Rogner (weiblich) und Milchner (männlich)","Milchner (weiblich) und Rogner (männlich)","Laicher (weiblich) und Brüter (männlich)"],e:"Der Rogner gibt den Rogen (Eier) ab, der Milchner die Milch (Spermien)."},
+{t:"Temperatur",q:"Wie beeinflusst die Wassertemperatur die Entwicklung im Ei?",a:["In wärmerem Wasser läuft sie meist schneller ab","In kälterem Wasser läuft sie schneller ab","Sie hat keinen Einfluss"],e:"In wärmerem Wasser entwickeln sich die Eier meist schneller, in kälterem langsamer."},
+{t:"Augenpunktstadium",q:"Woran erkennt man im Ei das Augenpunktstadium?",a:["Zwei dunkle Punkte schimmern durch die Eihülle: die Augen","Das ganze Ei wird schwarz","Der Schwanz ragt aus dem Ei"],e:"Im Augenpunktstadium sind die Augen des Embryos als dunkle Punkte im Ei zu sehen.",adv:1},
+{t:"Schlüpfen",q:"Die Larve ist geschlüpft. Was hängt an ihrem Bauch und wozu dient es?",a:["Der Dottersack: Er ernährt sie am Anfang","Eine Schwimmblase, die sie warm hält","Ein zweites Ei, das später schlüpft"],e:"Der Dottersack liefert Nahrung, bis die Larve selbst Futter suchen kann.",adv:1},
+{t:"Nahrung der Larve",q:"Wovon ernährt sich die Larve?",a:["Vom Dotter aus dem Dottersack","Von Kleintieren","Von Wasserpflanzen"],e:"Die Larve lebt vom Dotter. Wird der Sack kleiner, muss bald eigenes Futter her."},
+{t:"Vom Dottersack zum Jungfisch",q:"Der Dottersack ist aufgebraucht. Woran erkennt man den Jungfisch?",a:["Er hat Flossen statt Flossensaum und frisst Kleintiere","Er hat noch einen Dottersack","Er schlüpft gerade aus dem Ei"],e:"Der Jungfisch hat keinen Dottersack mehr, besitzt Flossen und frisst Kleintiere. Ab jetzt musst du selbst Futter finden!",adv:1},
+{t:"Zwei Entwicklungsschritte",q:"Frisch geschlüpfte Fische heißen nicht sofort Jungfisch. Warum?",a:["Larve und Jungfisch unterscheiden sich in Körperbau und Nahrung","Larven haben noch keine Augen","Nur Jungfische leben im Wasser"],e:"Es sind zwei Entwicklungsschritte: Die Larve hat Dottersack und Flossensaum, der Jungfisch hat Flossen und frisst Kleintiere."},
+{t:"Brutpflege",q:"Betreiben Forellen echte Brutpflege?",a:["Nein, nur eine Vorstufe: Laichgrube, danach kümmern sich die Eltern nicht mehr","Ja, der Milchner bewacht die Larven","Ja, beide Eltern füttern die Jungfische"],e:"Die meisten Fische überlassen die Eier ihrem Schicksal. Echte Brutpfleger sind z. B. Stichling oder Forellenbarsch.",adv:1},
+{t:"Fressfeinde",q:"Warum haben große, erwachsene Forellen kaum Fressfeinde?",a:["Sie sind für die meisten Räuber zu groß und stark, viele Fische fürchten sie","Sie verstecken sich ständig im Kies","Sie haben noch einen Dottersack"],e:"Je größer ein Fisch ist, desto weniger Feinde hat er. Eier, Larven und Jungfische werden dagegen oft gefressen."}
+];
+const $=id=>document.getElementById(id);
+let stage=0,orbI=0,busy=true,pulse=0,hid=false;
+const dots=$("dots");STAGES.forEach(()=>dots.appendChild(document.createElement("i")));
+function hud(){$("stage").textContent=STAGES[stage];[...dots.children].forEach((d,i)=>d.classList.toggle("on",i<stage||orbI>=Q.length));$("hunger").style.display=stage>=5?"block":"none";$("hint").textContent=HI[stage<4?0:stage-3]}
+
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.insertBefore(R.domElement,document.body.firstChild);
+const S=new THREE.Scene();S.background=new THREE.Color(0x0a4a6e);S.fog=new THREE.Fog(0x0a4a6e,10,40);
+const C=new THREE.PerspectiveCamera(50,1,.1,100);
+S.add(new THREE.AmbientLight(0x9cc8e0,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(3,10,6);S.add(sun);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+
+const M=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// Boden
+const fg=new THREE.PlaneGeometry(200,40,100,20);fg.rotateX(-Math.PI/2);
+for(let i=0;i<fg.attributes.position.count;i++)fg.attributes.position.setY(i,rnd(-.25,.25));
+fg.computeVertexNormals();
+const floor=new THREE.Mesh(fg,M(0x8c8a7a));floor.position.set(90,-5.5,0);S.add(floor);
+for(let i=0;i<220;i++){const p=new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(.1,.4)),M(new THREE.Color().setHSL(.1,.1,rnd(.35,.6))));p.position.set(rnd(-10,190),-5.3,rnd(-10,8));S.add(p)}
+const plants=[];
+for(let i=0;i<70;i++){const h=rnd(1.5,4),g=new THREE.Mesh(new THREE.ConeGeometry(.18,h,5),M(0x2f9a5a));g.geometry.translate(0,h/2,0);g.position.set(rnd(-10,190),-5.4,rnd(-9,-2));g.userData.ph=rnd(0,6);S.add(g);plants.push(g)}
+// Blasen
+const NB=160,bp=new Float32Array(NB*3);for(let i=0;i<NB;i++){bp.set([rnd(-10,120),rnd(-5,7),rnd(-6,4)],i*3)}
+const bg=new THREE.BufferGeometry();bg.setAttribute("position",new THREE.BufferAttribute(bp,3));
+S.add(new THREE.Points(bg,new THREE.PointsMaterial({color:0xcfefff,size:.14,transparent:true,opacity:.7})));
+
+function fish(L,col,spots){
+const g=new THREE.Group();
+const b=new THREE.Mesh(new THREE.SphereGeometry(.5,14,10),M(col));b.scale.set(L,.38*L/1.2+.1,.28*L/1.2+.08);g.add(b);
+const t=new THREE.Mesh(new THREE.ConeGeometry(.3*L/1.2,.6*L/1.2,4),M(col));t.rotation.z=Math.PI/2;t.position.x=-.5*L-.1*L;t.name="tail";g.add(t);
+const d=new THREE.Mesh(new THREE.ConeGeometry(.15*L/1.2,.35*L/1.2,4),M(col));d.position.set(-.05*L,.2*L/1.2+.1,0);g.add(d);
+const e=new THREE.Mesh(new THREE.SphereGeometry(.07*Math.max(L,.8)),M(0x111111));e.position.set(.32*L,.08*L,.16*L/1.2+.04);g.add(e);
+const e2=e.clone();e2.position.z*=-1;g.add(e2);
+if(spots)for(let i=0;i<9;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.05*L/1.2+.02),M(0x5a2418));s.position.set(rnd(-.3,.3)*L,rnd(-.1,.25)*L/1.2,.25*L/1.2);g.add(s);const s2=s.clone();s2.position.z*=-1;g.add(s2)}
+return g}
+function eggMesh(tr){return new THREE.Mesh(new THREE.SphereGeometry(.5,18,14),M(0xff9a3c,{transparent:tr,opacity:tr?.55:1,shininess:90,flatShading:false}))}
+const P=new THREE.Group();S.add(P);
+function build(s){
+while(P.children.length)P.remove(P.children[0]);hid=false;
+if(s<=3){P.add(eggMesh(s>=2));
+if(s==1)for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.05),M(0xffffff,{emissive:0xffffff}));m.position.set(Math.cos(i*1.6)*.75,Math.sin(i*1.6)*.75,0);P.add(m)}
+if(s>=2){const em=new THREE.Mesh(new THREE.TorusGeometry(.22,.07,8,16,4.8),M(0xf2a0a0));P.add(em)}
+if(s==3)[.12,-.12].forEach(z=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.06),M(0x000000));e.position.set(.2,.12,z*1.5);P.add(e)})}
+else if(s==4){const f=fish(.9,0xe9d6b8);f.scale.y=.55;f.scale.z=.55;P.add(f);const y=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),M(0xff9a3c));y.position.set(.15,-.2,0);y.scale.setScalar(orbI>=8?.45:1);P.add(y)}
+else if(s==5){P.add(fish(.9,0xb7a77a,true))}
+else{P.add(fish(3.2,0x8b9a4a,true))}
+pulse=1}
+build(0);hud();
+
+const orb=new THREE.Group();
+orb.add(new THREE.Mesh(new THREE.SphereGeometry(.6,16,12),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:.85})));
+orb.add(new THREE.Mesh(new THREE.SphereGeometry(.95,16,12),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:.2})));
+const oy=[1,-2,2.5,-1,2,-2.5,1,-1,2,-2,1.5,0];S.add(orb);
+function placeOrb(){orb.position.set(10*(orbI+1),oy[orbI],0)}placeOrb();
+const school=[];for(let i=0;i<10;i++){const f=fish(.6,0x9fb7c4);f.position.set(rnd(0,100),rnd(-3,5),rnd(-8,-3));f.userData.v=rnd(.4,.9);S.add(f);school.push(f)}
+
+const PS=[1,1,1,1,1.5,3,5],SPD=[2.6,2.6,2.6,2.6,3.5,4.5,6];
+let hunger=100,imm=0,dr=null,msgS="";
+const hides=[];
+for(let i=0;i<12;i++)[3.5,7.5].forEach(o=>{const x=10*i+o+rnd(-.4,.4);hides.push(x);for(let k=0;k<9;k++){const h=rnd(3,4.2),c=new THREE.Mesh(new THREE.ConeGeometry(.25,h,5),M(0x1f7a4a));c.geometry.translate(0,h/2,0);c.position.set(x+rnd(-1.1,1.1),-5.4,rnd(-.7,1));c.userData.ph=rnd(0,6);S.add(c);plants.push(c)}});
+function crab(){const g=new THREE.Group(),b=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),M(0xa5482e));b.scale.set(1,.5,.8);g.add(b);[-1,1].forEach(z=>{const c=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),M(0xc2603a));c.position.set(.6,.1,z*.5);g.add(c)});return g}
+const E=[],NAME={k:"Ein Flusskrebs",h:"Ein Hecht",g:"Ein Großhecht"};
+function addE(t,x,y){const m=t=="k"?crab():t=="h"?fish(3,0x56703a,true):fish(4.4,0x2d3b24,true);m.position.set(x,y,0);S.add(m);E.push({m,t,power:{k:2,h:4,g:5.5}[t],sp:{k:1.8,h:3.4,g:3.8}[t],det:{k:4.5,h:7,g:8}[t],x0:x,y0:y,ph:rnd(0,6),vx:0})}
+for(let i=1;i<=11;i++){const x=10*i+5;if(i<=5)addE("k",x,-4.9);if(i>=3&&i<=9)addE("h",x+rnd(-2,2),rnd(-2,3));if(i>=6)addE("g",x,rnd(-2,3))}
+const foods=[];for(let i=0;i<30;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6),new THREE.MeshBasicMaterial({color:0xffb3c1}));f.visible=false;f.userData.ph=rnd(0,6);S.add(f);foods.push(f)}
+function scatter(){foods.forEach(f=>f.position.set(P.position.x+rnd(2,20),rnd(-4,5),0))}
+function setHid(h){if(h==hid)return;hid=h;P.traverse(o=>{if(o.material){if(o.userData.op==null)o.userData.op=o.material.opacity;o.material.transparent=true;o.material.opacity=h?.35:o.userData.op}})}
+function fail(t,m){busy=true;$("lt").textContent=t;$("lmsg").textContent=m;$("lose").classList.add("show")}
+// Steuerung
+const K={};addEventListener("keydown",e=>{K[e.key.toLowerCase()]=1});addEventListener("keyup",e=>{K[e.key.toLowerCase()]=0});
+let ptr=null;const rc=new THREE.Vector3();
+function wp(e){const v=new THREE.Vector3(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1,.5).unproject(C);v.sub(C.position).normalize();return C.position.clone().add(v.multiplyScalar(-C.position.z/v.z))}
+R.domElement.addEventListener("pointerdown",e=>{ptr=wp(e)});
+R.domElement.addEventListener("pointermove",e=>{if(ptr)ptr=wp(e)});
+addEventListener("pointerup",()=>ptr=null);
+const vel=new THREE.Vector2();
+function ask(){busy=true;const q=Q[orbI];$("qt").textContent=q.t;$("qq").textContent=q.q;$("fb").textContent="";$("next").style.display="none";
+const o=$("opts");o.innerHTML="";
+q.a.map((t,i)=>({t,i})).sort(()=>Math.random()-.5).forEach(x=>{const b=document.createElement("button");b.className="opt";b.textContent=x.t;
+b.onclick=()=>{if(x.i==0){b.classList.add("ok");[...o.children].forEach(c=>c.disabled=true);$("fb").textContent="Richtig! "+q.e;$("next").style.display="inline-block"}else{b.classList.add("bad");b.disabled=true;$("fb").textContent="Nicht ganz – lies die Frage noch einmal und versuch es erneut."}};
+o.appendChild(b)});$("qov").classList.add("show")}
+$("next").onclick=()=>{$("qov").classList.remove("show");const adv=Q[orbI].adv;orbI++;
+if(adv){stage++;if(stage==5){hunger=100;scatter();dr=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),M(0xff9a3c));dr.position.copy(P.position);S.add(dr)}}
+build(stage);hud();
+if(orbI>=Q.length){orb.visible=false;setTimeout(()=>$("end").classList.add("show"),1200)}else{placeOrb();busy=false}};
+$("start").onclick=()=>{$("intro").classList.remove("show");busy=false};
+$("retry").onclick=()=>{$("lose").classList.remove("show");hunger=100;imm=3;vel.set(0,0);P.position.set(Math.max(0,orb.position.x-9),0,0);scatter();busy=false};
+$("again").onclick=()=>{$("end").classList.remove("show");stage=0;orbI=0;hunger=100;imm=0;orb.visible=true;P.position.set(0,0,0);build(0);hud();placeOrb();busy=false};
+
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;const T=now/1000;
+let dx=(K.arrowright||K.d?1:0)-(K.arrowleft||K.a?1:0),dy=(K.arrowup||K.w?1:0)-(K.arrowdown||K.s?1:0);
+if(ptr){dx=THREE.MathUtils.clamp((ptr.x-P.position.x)/2,-1,1);dy=THREE.MathUtils.clamp((ptr.y-P.position.y)/2,-1,1)}
+const sp=SPD[stage],ps=PS[stage];
+if(busy){dx=dy=0}
+vel.x+=(dx*sp-vel.x)*dt*4;vel.y+=(dy*sp-vel.y)*dt*4;
+P.position.x=Math.max(-4,P.position.x+vel.x*dt);P.position.y=THREE.MathUtils.clamp(P.position.y+vel.y*dt+(stage<4?Math.sin(T*2)*.004:0),-4.4,5);
+const ty=vel.x<-.3?Math.PI:0;P.rotation.y+=(ty-P.rotation.y)*dt*6;P.rotation.z=vel.y*.06;
+if(pulse>0){pulse-=dt*1.5;P.scale.setScalar(1+Math.sin(Math.max(pulse,0)*Math.PI)*.5)}
+P.children.forEach(c=>{if(c.name=="tail")c.rotation.y=Math.sin(T*10)*.5});
+orb.position.y=oy[Math.min(orbI,11)]+Math.sin(T*2)*.25;orb.scale.setScalar(1+Math.sin(T*4)*.08);
+const hide=P.position.y<-1.6&&hides.some(x=>Math.abs(P.position.x-x)<1.4);
+let danger=false;
+if(!busy){setHid(hide);imm=Math.max(0,imm-dt);
+if(stage>=5){hunger-=dt*(stage==5?3.2:1.4);
+foods.forEach(f=>{if(P.position.distanceTo(f.position)<.9){hunger=Math.min(100,hunger+22);f.position.set(P.position.x+rnd(6,20),rnd(-4,5),0)}if(f.position.x<P.position.x-8)f.position.set(P.position.x+rnd(8,20),rnd(-4,5),0)});
+if(hunger<=0){hunger=0;fail("Verhungert!","Dein Dottersack ist weg und du hast zu wenig Kleintiere gefressen. Schwimm beim nächsten Versuch gezielt zu den rosa Punkten.")}}}
+E.forEach(e=>{const p=e.m.position;let mx=0,my=0,mode=0;
+if(!busy){const ex=P.position.x-p.x,ey=P.position.y-p.y,d=Math.hypot(ex,ey)||1,reach=e.t!="k"||P.position.y<-2.8;
+if(ps>e.power){if(d<9){mode=2;mx=-ex/d;my=-ey/d}}
+else if(!hide&&d<e.det&&reach){mode=1;mx=ex/d;my=ey/d;danger=true;if(d<(e.t=="k"?1.1:1.4)&&imm<=0)fail("Gefressen!",NAME[e.t]+" hat dich erwischt. Tipp: Schwimm tief ins grüne Dickicht, dort sehen dich Feinde nicht, und schleich weiter, wenn sie abgezogen sind.")}}
+if(mode){p.x+=mx*e.sp*dt;if(e.t!="k")p.y+=my*e.sp*dt;e.vx=mx}
+else{const nx=e.x0+Math.sin(T*.5+e.ph)*4;e.vx=nx-p.x;p.x+=(nx-p.x)*dt*1.2;if(e.t!="k")p.y+=(e.y0+Math.sin(T*.7+e.ph)-p.y)*dt}
+if(e.t!="k")p.y=THREE.MathUtils.clamp(p.y,-4.6,5.5);
+e.m.rotation.y+=((e.vx<-.02?Math.PI:0)-e.m.rotation.y)*dt*6;
+e.m.children.forEach(c=>{if(c.name=="tail")c.rotation.y=Math.sin(T*8+e.ph)*.5})});
+if(!busy&&orb.visible&&P.position.distanceTo(orb.position)<1.3+stage*.1)ask();
+foods.forEach(f=>{f.visible=stage>=5;f.position.y+=Math.sin(T*3+f.userData.ph)*.003});
+if(dr){dr.position.y-=dt*1.4;dr.rotation.z+=dt;if(dr.position.y<-5.2){S.remove(dr);dr=null}}
+$("hf").style.width=hunger+"%";$("warn").style.opacity=danger&&!busy?1:0;
+const m=busy?"":hide?"Versteckt: Feinde sehen dich nicht":danger?"Gefahr! Versteck dich im Dickicht oder schwimm weg":"";if(m!==msgS){msgS=m;$("msg").textContent=m}
+plants.forEach(p=>p.rotation.z=Math.sin(T+p.userData.ph)*.12);
+const a=bg.attributes.position;for(let i=0;i<NB;i++){let y=a.getY(i)+dt*.6;if(y>7)y=-5;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(T+i)*.002)}a.needsUpdate=true;
+school.forEach(f=>{f.position.x+=f.userData.v*dt;if(f.position.x>P.position.x+25)f.position.x=P.position.x-15;f.children.forEach(c=>{if(c.name=="tail")c.rotation.y=Math.sin(T*9+f.userData.v*5)*.5})});
+C.position.x+=(P.position.x+3-C.position.x)*dt*3;C.position.set(C.position.x,0.8,14);C.lookAt(C.position.x,-.2,0);
+R.render(S,C)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
